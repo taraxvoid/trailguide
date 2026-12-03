@@ -10,7 +10,7 @@
 
 remotes:
   - git_url: https://github.com/taraxvoid/voidflow
-    ref: v1.7.0 # a release tag, not a SHA; lefthook passes it to `git clone --branch`
+    ref: v1.11.0 # a release tag, not a SHA; lefthook passes it to `git clone --branch`
     configs:
       - lefthook/site.yml
 
