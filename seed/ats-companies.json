@@ -1,35 +1,35 @@
 [
-  { "company": "Figma", "ats": "greenhouse", "slug": "figma" },
-  { "company": "Anthropic", "ats": "greenhouse", "slug": "anthropic" },
-  { "company": "CodeAI", "ats": "greenhouse", "slug": "codeorg" },
-  { "company": "Spotify", "ats": "lever", "slug": "spotify" },
-  {
-    "company": "Workday",
-    "ats": "workday",
-    "slug": "workday",
-    "host": "wd5",
-    "site": "Workday"
-  },
-  {
-    "company": "PayPal",
-    "ats": "workday",
-    "slug": "paypal",
-    "host": "wd1",
-    "site": "jobs"
-  },
-  {
-    "company": "Adobe",
-    "ats": "workday",
-    "slug": "adobe",
-    "host": "wd5",
-    "site": "external_experienced"
-  },
-  {
-    "company": "NVIDIA",
-    "ats": "workday",
-    "slug": "nvidia",
-    "host": "wd5",
-    "site": "NVIDIAExternalCareerSite"
-  },
-  { "company": "Zscaler", "ats": "greenhouse", "slug": "zscaler" }
+    { "company": "Figma", "ats": "greenhouse", "slug": "figma" },
+    { "company": "Anthropic", "ats": "greenhouse", "slug": "anthropic" },
+    { "company": "CodeAI", "ats": "greenhouse", "slug": "codeorg" },
+    { "company": "Spotify", "ats": "lever", "slug": "spotify" },
+    {
+        "company": "Workday",
+        "ats": "workday",
+        "slug": "workday",
+        "host": "wd5",
+        "site": "Workday"
+    },
+    {
+        "company": "PayPal",
+        "ats": "workday",
+        "slug": "paypal",
+        "host": "wd1",
+        "site": "jobs"
+    },
+    {
+        "company": "Adobe",
+        "ats": "workday",
+        "slug": "adobe",
+        "host": "wd5",
+        "site": "external_experienced"
+    },
+    {
+        "company": "NVIDIA",
+        "ats": "workday",
+        "slug": "nvidia",
+        "host": "wd5",
+        "site": "NVIDIAExternalCareerSite"
+    },
+    { "company": "Zscaler", "ats": "greenhouse", "slug": "zscaler" }
 ]

@@ -1,4 +1,8 @@
 {
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>taraxvoid/voidflow"]
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": ["github>taraxvoid/voidflow"],
+    "description": [
+        "Written by voidflow v1.11.0: https://www.npmjs.com/package/@taraxvoid/voidflow",
+        "Set up a repo the same way: npx @taraxvoid/voidflow init --kind tool --apply"
+    ]
 }

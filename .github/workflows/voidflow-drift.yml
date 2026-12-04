@@ -1,0 +1,28 @@
+# Written by voidflow v1.11.0: https://www.npmjs.com/package/@taraxvoid/voidflow
+# Set up a repo the same way: npx @taraxvoid/voidflow init --kind tool --apply
+# Checks GitHub against voidflow.config.ts after each push to main and weekly,
+# and keeps one issue open while they differ (closed once back in sync).
+# Review with `voidflow plan`, then `voidflow apply <preset>`.
+name: voidflow drift
+on:
+    push:
+        branches: [main]
+    schedule:
+        - cron: "49 5 * * 1"
+    workflow_dispatch:
+
+permissions: {}
+
+jobs:
+    drift:
+        permissions:
+            contents: read
+            issues: write # the drift issue
+            actions: read # environments
+        uses: taraxvoid/voidflow/.github/workflows/voidflow-drift.yml@v1.11.0
+        # With a cloudflare section: pass a read-only Cloudflare token (Account API
+        # Tokens Read, Workers Scripts Read, Zone Read; never Edit) to reconcile the
+        # recorded token expiry with the live tokens, and run daily
+        # (cron: '49 5 * * *'). See docs/config.md.
+        # secrets:
+        #   cf-token-read: ${{ secrets.VOIDFLOW_CF_TOKEN_READ }}
