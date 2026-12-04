@@ -5,24 +5,24 @@ name: CI
 # check, test and check:licenses from package.json.
 
 on:
-  # Every PR, including ones stacked on feature branches.
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
-  workflow_dispatch:
+    # Every PR, including ones stacked on feature branches.
+    pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
+    push:
+        branches: [main]
+    workflow_dispatch:
 
 # A new push cancels older runs of the same PR or branch. "-caller" keeps this
 # group distinct from any group the called tool-ci.yml builds from
 # github.workflow, which there is still this workflow's name.
 concurrency:
-  group: ${{ github.workflow }}-caller-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+    group: ${{ github.workflow }}-caller-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
 
 permissions:
-  contents: read
-  pull-requests: read
+    contents: read
+    pull-requests: read
 
 jobs:
-  validate:
-    uses: taraxvoid/voidflow/.github/workflows/tool-ci.yml@5d3f4678685bd5dcd6567b800d43450a2210d7ca # v1.7.0
+    validate:
+        uses: taraxvoid/voidflow/.github/workflows/tool-ci.yml@5d3f4678685bd5dcd6567b800d43450a2210d7ca # v1.7.0

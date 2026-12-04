@@ -1,0 +1,11 @@
+# Written by voidflow v1.11.0: https://www.npmjs.com/package/@taraxvoid/voidflow
+# Set up a repo the same way: npx @taraxvoid/voidflow init --kind tool --apply
+# Action refs are pinned to commits by .github/workflows/actions.lock
+# (gh actions-lock), checked by verify-lockfile.yml, so workflows reference
+# version tags. voidflow's reusable workflows are outside the lock (an
+# upstream limitation) but its releases are immutable. Require a ref, not a hash.
+rules:
+    unpinned-uses:
+        config:
+            policies:
+                "*": ref-pin

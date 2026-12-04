@@ -5,7 +5,8 @@
 # branch protection).
 .github/            @taraxvoid
 /justfile           @taraxvoid
-/lefthook.yml            @taraxvoid
+/AGENTS.md          @taraxvoid
+/lefthook.yml       @taraxvoid
 /package.json       @taraxvoid
 /bun.lock           @taraxvoid
 /scripts/           @taraxvoid
