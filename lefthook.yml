@@ -1,25 +1,7 @@
-# Local git hooks. The shared voidflow hook set (lefthook/site.yml) runs the
-# package.json scripts: `check` (tsc) and `test:unit:precommit` (the suite
-# minus the slow files) on pre-commit, `check:licenses` when the lockfile
-# changes, and `test:push` (the full suite) on pre-push. Commands below are
-# added on top; a remote's commands can't be overridden from here.
-#
-# Tool versions are pinned in mise.toml (lefthook, gitleaks, jactionlint,
-# shellcheck) and package.json/bun.lock (biome). Install: `mise install && bun install` (the
-# `prepare` script runs `lefthook install`).
-
+# Written by voidflow v1.11.0: https://www.npmjs.com/package/@taraxvoid/voidflow
+# Set up a repo the same way: npx @taraxvoid/voidflow init --kind tool --apply
 remotes:
-  - git_url: https://github.com/taraxvoid/voidflow
-    ref: v1.7.0 # a release tag, not a SHA; lefthook passes it to `git clone --branch`
-    configs:
-      - lefthook/site.yml
-
-# Not `parallel: true`: it would apply to the merged hook and run the remote's
-# commands at once, and the SQLite-backed tests time out under that load.
-pre-commit:
-  commands:
-    biome-check:
-      run: bunx @biomejs/biome check --no-errors-on-unmatched {staged_files}
-      glob: "*.{ts,tsx,js,json}"
-    gitleaks:
-      run: gitleaks protect --staged --redact -v --no-banner
+    - git_url: https://github.com/taraxvoid/voidflow
+      ref: v1.11.0 # a tag, not a SHA
+      configs:
+          - lefthook/base.yml
