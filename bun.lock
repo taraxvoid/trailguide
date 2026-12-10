@@ -14,7 +14,7 @@
       "devDependencies": {
         "@biomejs/biome": "^2.6.9",
         "@socketsecurity/bun-security-scanner": "^1.1.3",
-        "@taraxvoid/voidflow": "1.14.0",
+        "@taraxvoid/voidflow": "1.15.0",
         "@types/bun": "^1.4.5",
         "@types/react": "^19.3.3",
         "typescript": "^7.0.2",
@@ -94,7 +94,7 @@
 
     "@socketsecurity/bun-security-scanner": ["@socketsecurity/bun-security-scanner@1.1.3", "", {}, "sha512-etUBYn5rx/ubI2JaAplX/Dr48X4uufcXVxvcVp68DZFne+ROlUQTcEw7pJFgq6UY4PWbChvhWnoNQBnFWwXyEA=="],
 
-    "@taraxvoid/voidflow": ["@taraxvoid/voidflow@1.14.0", "", { "dependencies": { "jsonc-parser": "3.3.1", "license-checker-rseidelsohn": "5.0.1", "smol-toml": "1.9.1" }, "peerDependencies": { "@biomejs/biome": ">=2.6.0", "@playwright/test": ">=1.62" }, "optionalPeers": ["@biomejs/biome", "@playwright/test"], "bin": { "voidflow": "dist/scripts/cli.js", "deps-signals": "dist/scripts/deps-signals.js", "check-licenses": "dist/scripts/check-licenses.js", "unlighthouse-runner": "dist/scripts/unlighthouse/run.js" } }, "sha512-L4yD/BdV4GHSegLy8i9W7XnHNLn+Er8TugOsfNPlaUUg8B/iPb6D8mk4f88EgD1jizI7LX5QctdA5+h8C4pAHg=="],
+    "@taraxvoid/voidflow": ["@taraxvoid/voidflow@1.15.0", "", { "dependencies": { "jsonc-parser": "3.3.1", "license-checker-rseidelsohn": "5.0.1", "smol-toml": "1.9.1" }, "peerDependencies": { "@biomejs/biome": ">=2.6.0", "@playwright/test": ">=1.62" }, "optionalPeers": ["@biomejs/biome", "@playwright/test"], "bin": { "voidflow": "dist/scripts/cli.js", "deps-signals": "dist/scripts/deps-signals.js", "check-licenses": "dist/scripts/check-licenses.js", "unlighthouse-runner": "dist/scripts/unlighthouse/run.js" } }, "sha512-QXO+r4ZclRmvoxBbFSJHlw8L1jYy+WdXg0dMWZX/sPoBU3qfvVRGzlgqO65drmL5qacs5r2yWzbirXcJ06Wn8g=="],
 
     "@tufjs/canonical-json": ["@tufjs/canonical-json@2.0.0", "", {}, "sha512-yVtV8zsdo8qFHe+/3kw81dSLyF7D576A5cCFCi4X7B39tWT7SekaEFUnvnWJHz+9qO7qJTah1JbrDjWKqFtdWA=="],
 
