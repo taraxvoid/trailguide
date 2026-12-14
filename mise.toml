@@ -2,7 +2,7 @@
 # .bun-version; keep the two in step.
 [tools]
 bun = "1.4.5"
-just = "1.58.0"
+just = "1.59.0"
 gitleaks = "8.30.1"
 
 # Renders tailored resume PDFs; bump deliberately, Typst output changes between minors.
