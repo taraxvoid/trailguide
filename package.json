@@ -19,6 +19,7 @@
         "format": "biome format --write .",
         "check": "tsc --noEmit",
         "test": "bun test",
+        "bench": "vitest bench --run",
         "test:unit:precommit": "env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX bun test --path-ignore-patterns='tests/{tailor,tailorRuns,runSearch,db}.test.ts'",
         "test:push": "env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX bun test",
         "validate": "bun run lint && bun run check && bun run test",
@@ -39,10 +40,12 @@
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.9",
+        "@codspeed/vitest-plugin": "^6.1.1",
         "@socketsecurity/bun-security-scanner": "^1.1.3",
         "@taraxvoid/voidflow": "1.15.0",
         "@types/bun": "^1.4.5",
         "@types/react": "^19.3.3",
-        "typescript": "^7.0.2"
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2"
     }
 }

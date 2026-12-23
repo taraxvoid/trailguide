@@ -1,5 +1,7 @@
 # trailguide
 
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/taraxvoid/trailguide?utm_source=badge)
+
 Job search and resume tailoring that only rearranges what you've already written.
 
 trailguide searches company job boards (Greenhouse, Lever, Ashby, Workday, Workable) and
@@ -376,7 +378,15 @@ bun run check         # tsc --noEmit
 bun run test          # bun test
 bun run validate      # lint + check + test
 bun run smoke-live    # hits real third-party APIs; skips sources with no credentials set
+bun run bench         # benchmarks in bench/ (vitest on Node)
 ```
+
+The benchmarks in `bench/` cover the CPU work of a search (filtering, location
+matching, dedupe, board parsing), the TUI list and filter, and the tailoring
+steps around the model. They run on Node with Vitest, so benchmarked code must
+not call Bun-only APIs (`bun:sqlite` resolves to a stub that throws). On every
+pull request, [CodSpeed](https://codspeed.io) runs them in CPU simulation
+(`.github/workflows/codspeed.yml`) and reports changes against `main`.
 
 Pre-commit runs typecheck and the test suite minus the slow files
 (`test:unit:precommit`); pre-push runs the full suite. The hooks come from
