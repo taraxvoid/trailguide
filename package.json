@@ -15,7 +15,7 @@
         "lint:migrate": "biome migrate --write",
         "lint:fix": "biome check --write .",
         "lint:secrets": "gitleaks git --redact --no-banner .",
-        "lint:actions": "jactionlint --color",
+        "lint:actions": "arbitre --color",
         "format": "biome format --write .",
         "check": "tsc --noEmit",
         "test": "bun test",
@@ -40,7 +40,7 @@
     "devDependencies": {
         "@biomejs/biome": "^2.6.9",
         "@socketsecurity/bun-security-scanner": "^1.1.3",
-        "@taraxvoid/voidflow": "1.15.0",
+        "@taraxvoid/voidflow": "1.16.0",
         "@types/bun": "^1.4.5",
         "@types/react": "^19.3.3",
         "typescript": "^7.0.2"
