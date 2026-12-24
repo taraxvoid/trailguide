@@ -1,5 +1,5 @@
 remotes:
     - git_url: https://github.com/taraxvoid/voidflow
-      ref: v1.16.0 # a tag, not a SHA
+      ref: v1.18.0 # a tag, not a SHA
       configs:
           - lefthook/base.yml
