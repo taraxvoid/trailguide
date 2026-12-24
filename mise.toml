@@ -10,7 +10,7 @@ typst = "0.15.1"
 
 # Git hooks (lefthook.yml) and the checks they run.
 lefthook = "2.3.3"
-jactionlint = "2.7.1"
 
-# Used by jactionlint to check `run:` scripts.
+# Used by arbitre to check `run:` scripts.
 shellcheck = "0.11.0"
+arbitre = "3.1.0"

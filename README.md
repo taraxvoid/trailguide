@@ -364,10 +364,10 @@ if you script it.
 
 ## Development
 
-`mise install` provides the tools below (see `mise.toml`).
+`mise install` provides dev/buildtools (see `mise.toml`).
 
 ```bash
-mise install          # typst, lefthook, gitleaks, jactionlint, shellcheck (pinned in mise.toml)
+mise install          # install dev tools
 bun install           # also installs the git hooks (lefthook.yml)
 
 bun run lint          # biome
