@@ -9,7 +9,7 @@ gitleaks = "8.30.1"
 typst = "0.15.1"
 
 # Git hooks (lefthook.yml) and the checks they run.
-lefthook = "2.2.4"
+lefthook = "2.3.3"
 jactionlint = "2.7.1"
 
 # Used by jactionlint to check `run:` scripts.
