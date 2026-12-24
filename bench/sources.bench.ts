@@ -4,7 +4,14 @@ import type { Board } from '../src/sources/boards.ts'
 import { createGreenhouseSource } from '../src/sources/greenhouse.ts'
 import { stripHtml } from '../src/sources/html.ts'
 import { parseJobPosting } from '../src/sources/jsonld.ts'
-import { htmlDescription, makeJobs, rng } from './data.ts'
+import { makeJobs } from './data.ts'
+
+// Paths are relative to the repository root, where vitest runs.
+const POSTING = readFileSync('bench/fixtures/posting.html', 'utf8')
+const SCHEMA_ORG_PAGE = readFileSync(
+    'tests/fixtures/jsonld-openaifoundation.html',
+    'utf8',
+)
 
 const BOARDS: Board[] = Array.from({ length: 4 }, (_, i) => ({
     company: `Company ${i}`,
@@ -13,7 +20,6 @@ const BOARDS: Board[] = Array.from({ length: 4 }, (_, i) => ({
 }))
 
 // One board's `/jobs?content=true` answer: 100 postings with HTML bodies.
-const random = rng(42)
 const BOARD_BODY = JSON.stringify({
     jobs: makeJobs(100, 7).map((job, i) => ({
         id: 4_000_000 + i,
@@ -21,16 +27,11 @@ const BOARD_BODY = JSON.stringify({
         location: { name: job.location },
         absolute_url: job.url,
         updated_at: '2026-11-02T10:00:00-05:00',
-        content: htmlDescription(random, 4),
+        content: POSTING,
     })),
 })
 
-const LONG_HTML = htmlDescription(rng(43), 40)
-
-const JSONLD_PAGE = readFileSync(
-    new URL('../tests/fixtures/jsonld-openaifoundation.html', import.meta.url),
-    'utf8',
-)
+const LONG_POSTING = POSTING.repeat(10)
 
 const originalFetch = globalThis.fetch
 
@@ -54,15 +55,15 @@ describe('sources', () => {
     })
 
     test('stripHtml', async ({ bench }) => {
-        await bench('stripHtml: 40-section posting', () => {
-            stripHtml(LONG_HTML)
+        await bench('stripHtml: 20 KB posting', () => {
+            stripHtml(LONG_POSTING)
         }).run()
     })
 
     test('parseJobPosting', async ({ bench }) => {
         await bench('parseJobPosting: schema.org page', () => {
             parseJobPosting(
-                JSONLD_PAGE,
+                SCHEMA_ORG_PAGE,
                 'https://openai.example/careers/ai-deployment-engineer?utm_source=x',
             )
         }).run()

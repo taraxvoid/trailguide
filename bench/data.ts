@@ -88,22 +88,6 @@ const SENTENCES = [
     'Some travel (less than 10%) to our offices may be required.',
 ]
 
-/** A posting body as job boards send it: HTML with entities. */
-export function htmlDescription(random: () => number, paragraphs: number) {
-    const parts: string[] = ['<div class="content">']
-    for (let p = 0; p < paragraphs; p++) {
-        parts.push(`<h3>Section ${p + 1} &amp; more</h3><p>`)
-        for (let s = 0; s < 4; s++) parts.push(`${pick(random, SENTENCES)} `)
-        parts.push('</p><ul>')
-        for (let s = 0; s < 3; s++) {
-            parts.push(`<li>${pick(random, SENTENCES)}&nbsp;</li>`)
-        }
-        parts.push('</ul>')
-    }
-    parts.push('<br/><p>&quot;Apply today&quot; &lt;3</p></div>')
-    return parts.join('')
-}
-
 function plainDescription(random: () => number, sentences: number) {
     const parts: string[] = []
     for (let s = 0; s < sentences; s++) parts.push(pick(random, SENTENCES))
@@ -122,8 +106,8 @@ export function makeJobs(
     const random = rng(seed)
     const jobs: NormalizedJob[] = []
     for (let i = 0; i < count; i++) {
-        const earlier = jobs[Math.floor(random() * jobs.length)]
-        if (earlier && random() < 0.125) {
+        if (i > 0 && random() < 0.125) {
+            const earlier = pick(random, jobs)
             jobs.push({ ...earlier, sourceId: `${seed}-${i}` })
             continue
         }

@@ -5,24 +5,17 @@ import { applyPlan, sanitizePlan } from '../src/tailor/plan.ts'
 import { parseResume, toMarkdown } from '../src/tailor/resumeDoc.ts'
 import { toTypst } from '../src/tailor/typst.ts'
 
-const RESUME = readFileSync(
-    new URL('../tests/fixtures/resume-sample.md', import.meta.url),
-    'utf8',
-)
-
-const CONFIG = readFileSync(
-    new URL('../trailguide.example.toml', import.meta.url),
-    'utf8',
-)
+// Paths are relative to the repository root, where vitest runs.
+const RESUME = readFileSync('tests/fixtures/resume-sample.md', 'utf8')
+const CONFIG = readFileSync('trailguide.example.toml', 'utf8')
 
 /** A model answer that reverses every order it may touch, plus one made-up id. */
 function reversedPlan(doc: ReturnType<typeof parseResume>) {
     const highlights = doc.sections.find((s) => s.kind === 'highlights')
     const experience = doc.sections.find((s) => s.kind === 'experience')
     const skills = doc.sections.find((s) => s.kind === 'skills')
-    const groups =
-        (experience?.kind === 'experience' && experience.entries) || []
-    const skillGroups = (skills?.kind === 'skills' && skills.groups) || []
+    const groups = experience?.kind === 'experience' ? experience.entries : []
+    const skillGroups = skills?.kind === 'skills' ? skills.groups : []
     return {
         highlightOrder: [
             'invented-id',
