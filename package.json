@@ -23,6 +23,7 @@
         "test:push": "env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX bun test",
         "validate": "bun run lint && bun run check && bun run test",
         "smoke-live": "bun run tests/smoke-live.ts",
+        "bench": "bun run tests/bench.ts",
         "prepare": "lefthook install || echo 'lefthook not installed (run mise install); git hooks skipped'",
         "check:licenses": "check-licenses",
         "tui": "bun run src/cli.ts tui"

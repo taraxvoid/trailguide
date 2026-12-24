@@ -376,6 +376,7 @@ bun run check         # tsc --noEmit
 bun run test          # bun test
 bun run validate      # lint + check + test
 bun run smoke-live    # hits real third-party APIs; skips sources with no credentials set
+bun run bench         # times filtering and the TUI list on made-up jobs; no network
 ```
 
 Pre-commit runs typecheck and the test suite minus the slow files
