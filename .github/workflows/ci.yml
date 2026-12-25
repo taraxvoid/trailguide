@@ -25,4 +25,4 @@ permissions:
 
 jobs:
     validate:
-        uses: taraxvoid/voidflow/.github/workflows/tool-ci.yml@b281ad1c0490ccfb4b839eb9011047ab9d31fb28 # v1.18.0
+        uses: taraxvoid/voidflow/.github/workflows/tool-ci.yml@86936d55d7513451272f495d96e4515fe23df060 # v1.20.0
