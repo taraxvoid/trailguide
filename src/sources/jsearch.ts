@@ -1,4 +1,4 @@
-import { httpFetch } from '../http.ts'
+import { httpFetch, RateLimitError } from '../http.ts'
 import { toArray } from './params.ts'
 import type { NormalizedJob, SearchParams, Source } from './types.ts'
 
@@ -21,6 +21,23 @@ interface JSearchResponse {
     }
 }
 
+/**
+ * Keywords joined into one query. A query returns 10 jobs however many it
+ * names, so this trades results per keyword for the free plan's 200 requests
+ * a month.
+ */
+const ROLES_PER_CALL = 3
+const MIN_INTERVAL_MS = 1_100
+
+/** `"A" OR "B" in Omaha`: Google for Jobs syntax, which JSearch passes on. */
+function toQuery(roles: string[], location: string | undefined): string {
+    const role =
+        roles.length === 1
+            ? roles[0]
+            : roles.map((r) => `"${r.replaceAll('"', '')}"`).join(' OR ')
+    return [role, location].filter(Boolean).join(' in ')
+}
+
 function toRemoteType(job: JSearchJob): NormalizedJob['remoteType'] {
     return job.job_is_remote ? 'remote' : 'unknown'
 }
@@ -37,22 +54,19 @@ export function createJSearchSource(apiKey: string): Source {
     return {
         name: 'jsearch',
         scoped: true,
+        rolesPerCall: ROLES_PER_CALL,
+        minIntervalMs: MIN_INTERVAL_MS,
         async search(params: SearchParams): Promise<NormalizedJob[]> {
             const roles = toArray(params.role)
             const locations = params.location
                 ? toArray(params.location)
                 : [undefined]
-            const combos = roles.flatMap((role) =>
-                locations.map((location) => ({ role, location })),
-            )
-
             const results = await Promise.all(
-                combos.map(async ({ role, location }) => {
-                    const query = [role, location].filter(Boolean).join(' in ')
+                locations.map(async (location) => {
                     const url = new URL(
                         'https://jsearch.p.rapidapi.com/search-v2',
                     )
-                    url.searchParams.set('query', query)
+                    url.searchParams.set('query', toQuery(roles, location))
                     if (params.remote) {
                         url.searchParams.set('remote_jobs_only', 'true')
                     }
@@ -63,6 +77,9 @@ export function createJSearchSource(apiKey: string): Source {
                             'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
                         },
                     })
+                    if (res.status === 429) {
+                        throw RateLimitError.from('JSearch', res)
+                    }
                     if (!res.ok) {
                         throw new Error(
                             `JSearch request failed: ${res.status} ${await res.text()}`,

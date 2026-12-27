@@ -54,5 +54,12 @@ export interface Source {
      * target would spend quota on results the work-type check drops.
      */
     labelsRemote?: boolean
+    /**
+     * Scoped sources: how many keywords one call can search (default 1). The
+     * runner only groups keywords that share a resume trail.
+     */
+    rolesPerCall?: number
+    /** Scoped sources: least time between the starts of two calls. */
+    minIntervalMs?: number
     search(params: SearchParams): Promise<NormalizedJob[]>
 }

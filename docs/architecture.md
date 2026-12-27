@@ -24,15 +24,18 @@ config chain ──► SearchPlan ──► sources ──► collectJobs ──
   Lever, Ashby, Workday, Workable) take their boards from the built-in seed list plus
   `[[board]]` entries and run four boards at a time; a board that fails is
   reported and skipped. Aggregators (JSearch, Adzuna) are scoped by location
-  inside their query; the rest are called once with every keyword.
+  inside their query, spaced out, and retried after a 429; the rest are called
+  once with every keyword.
 - **`collectJobs`** (`src/search.ts`) runs every source, then decides what
   stays. One predicate, `matches`, answers "does this job satisfy this
   (place, remote | in-person | any) target?"; place matching is word-boundary
   based, understands built-in metros, and never lets "Dublin, Ireland"
   satisfy "Dublin, CA". Then it dedupes across sources, drops internships,
   applies `[filter]`, and strips tracking parameters.
-- **Storage** (`src/db.ts`): `upsertJobs` keeps one row per listing, so
-  repeated searches only flag what is new. Dead links are checked eight at a
+- **Storage** (`src/db.ts`): jobs are stored as each source finishes, boards
+  before aggregators, so an interrupted search keeps what it found.
+  `upsertJobs` keeps one row per listing, so repeated searches only flag what
+  is new. Dead links are checked eight at a
   time with a timeout; a slow host is not a dead listing.
 - **Runs** are rows in a `runs` table keyed by (kind, key). Claiming a run is
   one `IMMEDIATE` transaction, so two processes cannot both start the same

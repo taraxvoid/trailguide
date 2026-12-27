@@ -1,4 +1,4 @@
-import { httpFetch } from '../http.ts'
+import { httpFetch, RateLimitError } from '../http.ts'
 import { toArray } from './params.ts'
 import type { NormalizedJob, SearchParams, Source } from './types.ts'
 
@@ -11,6 +11,12 @@ interface AdzunaJob {
     created: string
     description: string
 }
+
+/**
+ * Adzuna's default allowance has been 25 requests a minute, 250 a day; the
+ * current numbers for a key are in its developer account.
+ */
+const MIN_INTERVAL_MS = 2_500
 
 interface AdzunaResponse {
     results: AdzunaJob[]
@@ -25,6 +31,7 @@ export function createAdzunaSource(
         name: 'adzuna',
         scoped: true,
         labelsRemote: false,
+        minIntervalMs: MIN_INTERVAL_MS,
         async search(params: SearchParams): Promise<NormalizedJob[]> {
             const roles = toArray(params.role)
             const locations = params.location
@@ -47,6 +54,9 @@ export function createAdzunaSource(
                     }
 
                     const res = await httpFetch(url)
+                    if (res.status === 429) {
+                        throw RateLimitError.from('Adzuna', res)
+                    }
                     if (!res.ok) {
                         throw new Error(
                             `Adzuna request failed: ${res.status} ${await res.text()}`,

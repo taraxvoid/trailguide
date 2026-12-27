@@ -357,8 +357,17 @@ does, it goes in `--region`; without that, a terminal asks which region (or
 trailguide only talks to the public job-board APIs of the sources it searches
 (and, for `trailguide add` with a link that isn't a job board's, that one
 page), and tries to be a polite client: every request sends `User-Agent: trailguide/<version>
-(+https://github.com/taraxvoid/trailguide)`, times out after 20 seconds, and runs
-under small concurrency limits (4 boards at a time per source, 8 link checks).
+(+https://github.com/taraxvoid/trailguide)`, times out after 20 seconds without
+data, and runs under small concurrency limits (4 boards at a time per source, 8
+link checks). Adzuna and JSearch calls are also spaced out (2.5 and 1.1 seconds
+apart). When one of them answers 429, trailguide waits and retries twice, then
+skips that source for the rest of the search.
+
+Each search makes one Adzuna request per keyword and non-remote place, and one
+JSearch request per place for every 3 keywords that share a trail. JSearch's
+free plan allows 200 requests a month, so many keywords or places use it up
+quickly; `--region` searches just one region.
+
 Searches run when you ask for them, not on a timer. Please keep it that way
 if you script it.
 

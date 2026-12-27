@@ -191,6 +191,61 @@ describe('runSearch from the config', () => {
     })
 })
 
+describe('runSearch storing', () => {
+    const titled = (over: Partial<NormalizedJob>) =>
+        job({ title: 'SWE', url: 'https://e.com/x', ...over })
+
+    it('keeps finished sources when the search is interrupted', async () => {
+        writeGlobal(OMAHA_AND_US)
+        let release = () => {}
+        const hung: Source = {
+            name: 'jsearch',
+            scoped: true,
+            search: () =>
+                new Promise((resolve) => {
+                    release = () => resolve([])
+                }),
+        }
+        const running = runSearch(
+            flags({ location: ['Omaha'] }),
+            deps([fake([titled({})]).source, hung]),
+        )
+        await Bun.sleep(50)
+        const db = openDb(dbPath())
+        const during = allJobs(db).map((j) => j.title)
+        db.close()
+        release()
+        await running
+        expect(during).toEqual(['SWE'])
+    })
+
+    it("keeps the board's row for a job an aggregator also has, with the longer description", async () => {
+        writeGlobal(OMAHA_AND_US)
+        const board = fake([titled({ sourceId: 'g', description: 'short' })])
+        const aggregator = fake(
+            [
+                titled({
+                    sourceId: 'j',
+                    source: 'jsearch',
+                    description: 'a longer description',
+                }),
+            ],
+            true,
+            'jsearch',
+        )
+        const result = await runSearch(
+            flags(),
+            deps([aggregator.source, board.source]),
+        )
+        expect(result).toMatchObject({ found: 1, new: 1 })
+        const db = openDb(dbPath())
+        expect(allJobs(db)).toMatchObject([
+            { source: 'greenhouse', description: 'a longer description' },
+        ])
+        db.close()
+    })
+})
+
 describe('runSearch config errors', () => {
     it('records a bad config on the run when --db is given (the TUI child)', async () => {
         const file = writeGlobal('[[keyword]]\nrole = "swe"\n')

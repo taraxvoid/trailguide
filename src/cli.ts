@@ -28,6 +28,7 @@ import {
     finishTailorRun,
     getJob,
     getTailoredResume,
+    improveDescription,
     jobsByState,
     jobsInStateBetween,
     listingId,
@@ -42,10 +43,11 @@ import {
     startTailorRun,
     upsertJobs,
 } from './db.ts'
+import { dedupe, dedupeKey } from './dedupe.ts'
 import { httpFetch } from './http.ts'
 import { ImportError, importJob } from './importUrl.ts'
 import { type InitOptions, runInit, terminalIO } from './init.ts'
-import { mapLimit } from './limit.ts'
+import { createLimiter, mapLimit } from './limit.ts'
 import type { Env } from './paths.ts'
 import { tagUntaggedJobs, UNASSIGNED } from './regions.ts'
 import {
@@ -140,6 +142,61 @@ function configuredRegionsOrNone(
 }
 
 /**
+ * Stores a search's jobs batch by batch, so an interrupted search keeps what
+ * it found. A job already stored by an earlier batch (the same posting from
+ * another source) is not added twice: its row gains the regions, the trail
+ * if it had none, and the longer description.
+ */
+export function createJobStore(
+    db: Database,
+    isDead: (url: string) => Promise<boolean>,
+) {
+    const stored = new Map<string, NormalizedJob>()
+    const newJobs: StoredJob[] = []
+    const limit = createLimiter(URL_CHECK_CONCURRENCY)
+    return {
+        newJobs,
+        jobs: () => [...stored.values()],
+        async save(batch: NormalizedJob[]): Promise<void> {
+            const states = new Map<string, ListingState>()
+            await Promise.all(
+                batch
+                    .filter((job) => !stored.has(dedupeKey(job)))
+                    .map((job) =>
+                        limit(async () => {
+                            if (await isDead(job.url))
+                                states.set(listingId(job), 'inactive')
+                        }),
+                    ),
+            )
+            const rows = batch.map((job) => {
+                const key = dedupeKey(job)
+                const first = stored.get(key)
+                const row = first ? (dedupe([first, job])[0] ?? job) : job
+                // The first copy keeps its row, whichever copy says more.
+                const kept = first
+                    ? {
+                          ...row,
+                          sourceId: first.sourceId,
+                          source: first.source,
+                          url: first.url,
+                      }
+                    : row
+                stored.set(key, kept)
+                return kept
+            })
+            db.transaction(() => {
+                newJobs.push(...upsertJobs(db, rows, states))
+                for (const job of rows) {
+                    if (newJobs.some((n) => n.listingId === listingId(job)))
+                        improveDescription(db, listingId(job), job.description)
+                }
+            })()
+        },
+    }
+}
+
+/**
  * Runs a search and records it as the db's single `search` run, so a manual
  * run shows in the TUI and a second concurrent one is refused. Returns null
  * when refused.
@@ -191,14 +248,12 @@ export async function runSearch(
                     loadConfig({ config: options.config, cwd, env }).config,
                 ),
             )
-        const collected = await collectJobs(plan, sources)
-        jobs = collected.jobs
-        const deadCheck = deps.isUrlDead ?? isUrlDead
-        const states = new Map<string, ListingState>()
-        await mapLimit(jobs, URL_CHECK_CONCURRENCY, async (job) => {
-            if (await deadCheck(job.url)) states.set(listingId(job), 'inactive')
+        const store = createJobStore(db, deps.isUrlDead ?? isUrlDead)
+        const collected = await collectJobs(plan, sources, {
+            onJobs: store.save,
         })
-        newJobs = upsertJobs(db, jobs, states)
+        jobs = store.jobs()
+        newJobs = store.newJobs
         // Jobs found without a region (--location, --role) get one from their
         // place when a config with regions exists.
         tagUntaggedJobs(db, configuredRegionsOrNone(options.config, cwd, env))
