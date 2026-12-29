@@ -76,7 +76,7 @@ let spies: { mockRestore(): void }[]
 const dbPath = () => join(root, 'data', 'trailguide', 'trailguide.db')
 const deps = (sources: Source[]) => ({
     sources,
-    isUrlDead: async () => false,
+    checkListing: async () => 'live' as const,
     cwd,
     env,
 })
@@ -273,9 +273,9 @@ describe('runSearch config errors', () => {
         await expect(
             runSearch(flags({ config: join(root, 'nope.toml') }), {
                 ...deps([source.source]),
-                isUrlDead: async () => {
+                checkListing: async () => {
                     deadChecks++
-                    return false
+                    return 'live'
                 },
             }),
         ).rejects.toThrow(/config file not found/)

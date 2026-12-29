@@ -235,7 +235,7 @@ Find:
 
 - Ctrl+S: search the current region in the background. It keeps running if you quit or restart the TUI; the header shows `Searching...`, the list reloads when it finishes, and output goes to `trailguide-search.log` next to the db
 - Ctrl+N: import a job from a link: paste it, pick a trail (see [Importing a job from a link](#importing-a-job-from-a-link)). Not Ctrl+I, which terminals send as Tab
-- Ctrl+R: refresh (checks whether active listings are still live)
+- Ctrl+R: refresh (archives active listings that have closed, and brings back Greenhouse ones wrongly marked closed). Each listing is checked at most once a day
 - /: filter the list as you type. Matches title, company, location, trail, URL and description, case-insensitively; every space-separated word must appear. ↑↓ move through matches while typing, ↵ keeps the filter (shown on the separator line, across regions and views), Esc clears it
 
 View and move:

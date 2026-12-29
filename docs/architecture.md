@@ -35,8 +35,10 @@ config chain ──► SearchPlan ──► sources ──► collectJobs ──
 - **Storage** (`src/db.ts`): jobs are stored as each source finishes, boards
   before aggregators, so an interrupted search keeps what it found.
   `upsertJobs` keeps one row per listing, so repeated searches only flag what
-  is new. Dead links are checked eight at a
-  time with a timeout; a slow host is not a dead listing.
+  is new. Links are checked eight at a
+  time with a timeout (`src/liveness.ts`): Greenhouse and Workday through their
+  job APIs, other pages by status and visible text. Only a clear answer closes
+  a listing; a slow, blocked or unreachable host does not.
 - **Runs** are rows in a `runs` table keyed by (kind, key). Claiming a run is
   one `IMMEDIATE` transaction, so two processes cannot both start the same
   search or tailor. A run whose process died is closed out as failed, guarded
@@ -72,6 +74,7 @@ chosen per listing from its _trail_ (`<trail>.md`), never guessed.
 | `src/config.ts`, `src/paths.ts` | config parsing, merging, XDG paths                         |
 | `src/search.ts`                 | collecting, matching and filtering jobs                    |
 | `src/sources/`                  | one file per job source, plus location matching            |
+| `src/liveness.ts`               | checking whether a listing is still open                   |
 | `src/db.ts`                     | schema, migrations, listings, runs                         |
 | `src/tailor/`                   | resume parsing, plan, Ollama client, Typst rendering       |
 | `src/tui/`                      | the Ink terminal UI                                        |
