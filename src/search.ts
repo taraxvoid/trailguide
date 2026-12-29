@@ -126,7 +126,8 @@ export function groupKeywords(
     { keywords, trails }: Pick<SearchPlan, 'keywords' | 'trails'>,
     size: number,
 ): { roles: string[]; trail: string | undefined }[] {
-    const byTrail = Map.groupBy(keywords, (role) => trails[role])
+    const trailOf = new Map(Object.entries(trails))
+    const byTrail = Map.groupBy(keywords, (role) => trailOf.get(role))
     return [...byTrail].flatMap(([trail, roles]) =>
         Array.from({ length: Math.ceil(roles.length / size) }, (_, i) => ({
             roles: roles.slice(i * size, (i + 1) * size),
@@ -202,7 +203,9 @@ export async function collectJobs(
     ): Promise<NormalizedJob[]> => {
         const jobs = await source.search({
             ...params,
-            warn: (message) => warn(source, message),
+            warn: (message) => {
+                warn(source, message)
+            },
         })
         succeeded++
         return jobs.map(normalizeRemoteType)
@@ -227,7 +230,7 @@ export async function collectJobs(
                     if (!(err instanceof RateLimitError)) {
                         return fail(source, err)
                     }
-                    const delay = retryDelays[attempt]
+                    const delay = retryDelays.at(attempt)
                     if (err.exhausted || delay === undefined) {
                         scoped.stopped = true
                         return fail(source, err)

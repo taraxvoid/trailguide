@@ -22,10 +22,11 @@ export type HttpInit = Omit<RequestInit, 'headers'> & {
 /** Aborts its signal when `beat` is not called for `stallMs`, or at `totalMs`. */
 function createWatchdog({ stallMs, totalMs }: HttpTimeouts) {
     const controller = new AbortController()
-    const expire = (message: string) =>
+    const expire = (message: string) => {
         controller.abort(new DOMException(message, 'TimeoutError'))
+    }
     const start = (ms: number, message: string) => {
-        const timer = setTimeout(() => expire(message), ms)
+        const timer = setTimeout(expire, ms, message)
         // A response nobody reads must not keep the process alive.
         timer.unref()
         return timer
