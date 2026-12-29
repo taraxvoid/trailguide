@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { RateLimitError } from '../src/http.ts'
 import { createAdzunaSource } from '../src/sources/adzuna.ts'
 import { createAshbySource, fetchAshbyJob } from '../src/sources/ashby.ts'
 import type { Board } from '../src/sources/boards.ts'
@@ -197,10 +198,10 @@ describe('jsearch source', () => {
         )
     })
 
-    it('issues one request per role/location combination and merges results', async () => {
-        const requestedUrls: string[] = []
+    it('joins roles into one request per location and merges results', async () => {
+        const queries: (string | null)[] = []
         globalThis.fetch = mock(async (input: unknown) => {
-            requestedUrls.push(String(input))
+            queries.push(new URL(String(input)).searchParams.get('query'))
             return new Response(JSON.stringify(jsearchFixture))
         }) as unknown as typeof fetch
 
@@ -210,18 +211,27 @@ describe('jsearch source', () => {
             location: ['Omaha', 'San Francisco'],
         })
 
-        expect(requestedUrls).toHaveLength(4)
-        expect(
-            requestedUrls.some((url) =>
-                url.includes('query=engineer+in+Omaha'),
-            ),
-        ).toBe(true)
-        expect(
-            requestedUrls.some((url) =>
-                url.includes('query=manager+in+San+Francisco'),
-            ),
-        ).toBe(true)
-        expect(jobs).toHaveLength(2 * 4)
+        expect(queries.sort()).toEqual([
+            '"engineer" OR "manager" in Omaha',
+            '"engineer" OR "manager" in San Francisco',
+        ])
+        expect(jobs).toHaveLength(2 * 2)
+    })
+})
+
+describe('scoped sources when rate limited', () => {
+    it('throw a RateLimitError without the HTML error page', async () => {
+        globalThis.fetch = mock(
+            async () => new Response('<html>nope</html>', { status: 429 }),
+        ) as unknown as typeof fetch
+        for (const [name, source] of [
+            ['Adzuna', createAdzunaSource('app-id', 'app-key')],
+            ['JSearch', createJSearchSource('key')],
+        ] as const) {
+            const err = await source.search({ role: 'x' }).catch((e) => e)
+            expect(err).toBeInstanceOf(RateLimitError)
+            expect(err.message).toBe(`${name} request failed: 429 rate limited`)
+        }
     })
 })
 

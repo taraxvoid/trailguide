@@ -22,6 +22,44 @@ export async function mapLimit<T, R>(
     return results
 }
 
+export interface Pacer {
+    run<R>(fn: () => Promise<R>): Promise<R>
+    /** Waits for the next start time. For a retry inside `run`, which then keeps its place. */
+    turn(): Promise<void>
+    /** Starts no further call for at least `ms`. */
+    pause(ms: number): void
+}
+
+/**
+ * Like `createLimiter`, and also leaves at least `intervalMs` between the
+ * starts of two calls, for APIs that limit requests per second or minute.
+ */
+export function createPacer(limit: number, intervalMs: number): Pacer {
+    const slot = createLimiter(limit)
+    let nextStart = 0
+    const turn = async () => {
+        for (;;) {
+            const now = Date.now()
+            if (now >= nextStart) {
+                nextStart = now + intervalMs
+                return
+            }
+            await Bun.sleep(nextStart - now)
+        }
+    }
+    return {
+        turn,
+        run: (fn) =>
+            slot(async () => {
+                await turn()
+                return fn()
+            }),
+        pause(ms) {
+            nextStart = Math.max(nextStart, Date.now() + ms)
+        },
+    }
+}
+
 /**
  * Returns a wrapper that lets at most `limit` of the calls passed to it run
  * at once; the rest wait their turn in call order.

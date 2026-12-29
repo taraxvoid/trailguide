@@ -580,7 +580,7 @@ export default function JobBrowser({
             const result = await refreshListings(db)
             setJobs(allJobs(db))
             showStatus(
-                `Refreshed ${result.checked} (${result.skipped} skipped): ${result.activated} active, ${result.archived} archived`,
+                `Refreshed ${result.checked} (${result.skipped} skipped): ${result.activated} active (${result.restored} restored), ${result.archived} archived`,
             )
         } finally {
             setIsRefreshing(false)

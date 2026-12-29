@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { createLimiter, mapLimit } from '../src/limit.ts'
+import { createLimiter, createPacer, mapLimit } from '../src/limit.ts'
 
 describe('mapLimit', () => {
     it('keeps at most `limit` calls in flight and preserves order', async () => {
@@ -49,5 +49,25 @@ describe('createLimiter', () => {
             }),
         ).rejects.toThrow('boom')
         expect(await limit(async () => 'ok')).toBe('ok')
+    })
+})
+
+describe('createPacer', () => {
+    it('spaces out call starts, and pause holds back the next one', async () => {
+        const pacer = createPacer(2, 20)
+        const t0 = Date.now()
+        const starts: number[] = []
+        const go = () =>
+            pacer.run(async () => {
+                starts.push(Date.now() - t0)
+            })
+        await Promise.all([go(), go(), go()])
+        pacer.pause(80)
+        const paused = Date.now() - t0
+        await go()
+        const [a = 0, b = 0, c = 0, d = 0] = starts
+        expect(b - a).toBeGreaterThanOrEqual(20)
+        expect(c - b).toBeGreaterThanOrEqual(20)
+        expect(d - paused).toBeGreaterThanOrEqual(79)
     })
 })

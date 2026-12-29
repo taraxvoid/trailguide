@@ -208,6 +208,17 @@ export function upsertJobs(
     return newJobs
 }
 
+/** Replaces a job's description if `description` says more. */
+export function improveDescription(
+    db: Database,
+    listingId: string,
+    description: string | null,
+): void {
+    db.prepare(
+        "UPDATE jobs SET description = $description WHERE listing_id = $listingId AND length($description) > length(COALESCE(description, ''))",
+    ).run({ $description: description, $listingId: listingId })
+}
+
 /** Adds a job to regions; never removes it from any. */
 export function addJobRegions(
     db: Database,

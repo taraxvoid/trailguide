@@ -28,6 +28,7 @@ import {
     finishTailorRun,
     getJob,
     getTailoredResume,
+    improveDescription,
     jobsByState,
     jobsInStateBetween,
     listingId,
@@ -42,10 +43,11 @@ import {
     startTailorRun,
     upsertJobs,
 } from './db.ts'
-import { httpFetch } from './http.ts'
+import { dedupe, dedupeKey } from './dedupe.ts'
 import { ImportError, importJob } from './importUrl.ts'
 import { type InitOptions, runInit, terminalIO } from './init.ts'
-import { mapLimit } from './limit.ts'
+import { createLimiter, mapLimit } from './limit.ts'
+import { checkListing, type Liveness } from './liveness.ts'
 import type { Env } from './paths.ts'
 import { tagUntaggedJobs, UNASSIGNED } from './regions.ts'
 import {
@@ -121,7 +123,7 @@ export interface SearchOptions {
 
 export interface SearchDeps {
     sources?: Source[]
-    isUrlDead?: (url: string) => Promise<boolean>
+    checkListing?: (url: string) => Promise<Liveness>
     cwd?: string
     env?: Env
 }
@@ -136,6 +138,92 @@ function configuredRegionsOrNone(
         return configuredRegions(loadConfig({ config, cwd, env }).config)
     } catch {
         return []
+    }
+}
+
+/**
+ * The state a listing check moves a stored job to, or null to leave it as it
+ * is. `inactive` (closed when a search found it) is only ever set by a check,
+ * so a check may undo it, for Greenhouse, whose API gives a definite answer.
+ * Archived and applied jobs are never touched: those can be the user's choice.
+ */
+function stateAfterCheck(
+    job: Pick<StoredJob, 'source' | 'state'>,
+    liveness: Liveness,
+    whenDead: 'archived' | 'inactive',
+): ListingState | null {
+    if (job.state === 'active' && liveness === 'dead') return whenDead
+    if (
+        job.state === 'inactive' &&
+        job.source === 'greenhouse' &&
+        liveness === 'live'
+    ) {
+        return 'active'
+    }
+    return null
+}
+
+/**
+ * Stores a search's jobs batch by batch, so an interrupted search keeps what
+ * it found. A job already stored by an earlier batch (the same posting from
+ * another source) is not added twice: its row gains the regions, the trail
+ * if it had none, and the longer description.
+ */
+export function createJobStore(
+    db: Database,
+    check: (url: string) => Promise<Liveness>,
+) {
+    const stored = new Map<string, NormalizedJob>()
+    const newJobs: StoredJob[] = []
+    const limit = createLimiter(URL_CHECK_CONCURRENCY)
+    return {
+        newJobs,
+        jobs: () => [...stored.values()],
+        async save(batch: NormalizedJob[]): Promise<void> {
+            const states = new Map<string, ListingState>()
+            await Promise.all(
+                batch
+                    .filter((job) => !stored.has(dedupeKey(job)))
+                    .map((job) =>
+                        limit(async () => {
+                            const id = listingId(job)
+                            const liveness = await check(job.url)
+                            const next = stateAfterCheck(
+                                {
+                                    source: job.source,
+                                    state: getJob(db, id)?.state ?? 'active',
+                                },
+                                liveness,
+                                'inactive',
+                            )
+                            if (next) states.set(id, next)
+                        }),
+                    ),
+            )
+            const rows = batch.map((job) => {
+                const key = dedupeKey(job)
+                const first = stored.get(key)
+                const row = first ? (dedupe([first, job])[0] ?? job) : job
+                // The first copy keeps its row, whichever copy says more.
+                const kept = first
+                    ? {
+                          ...row,
+                          sourceId: first.sourceId,
+                          source: first.source,
+                          url: first.url,
+                      }
+                    : row
+                stored.set(key, kept)
+                return kept
+            })
+            db.transaction(() => {
+                newJobs.push(...upsertJobs(db, rows, states))
+                for (const job of rows) {
+                    if (newJobs.some((n) => n.listingId === listingId(job)))
+                        improveDescription(db, listingId(job), job.description)
+                }
+            })()
+        },
     }
 }
 
@@ -191,14 +279,12 @@ export async function runSearch(
                     loadConfig({ config: options.config, cwd, env }).config,
                 ),
             )
-        const collected = await collectJobs(plan, sources)
-        jobs = collected.jobs
-        const deadCheck = deps.isUrlDead ?? isUrlDead
-        const states = new Map<string, ListingState>()
-        await mapLimit(jobs, URL_CHECK_CONCURRENCY, async (job) => {
-            if (await deadCheck(job.url)) states.set(listingId(job), 'inactive')
+        const store = createJobStore(db, deps.checkListing ?? checkListing)
+        const collected = await collectJobs(plan, sources, {
+            onJobs: (batch) => store.save(batch),
         })
-        newJobs = upsertJobs(db, jobs, states)
+        jobs = store.jobs()
+        newJobs = store.newJobs
         // Jobs found without a region (--location, --role) get one from their
         // place when a config with regions exists.
         tagUntaggedJobs(db, configuredRegionsOrNone(options.config, cwd, env))
@@ -283,73 +369,52 @@ export async function runRemove(options: {
     }
 }
 
-const DEAD_PAGE_PATTERNS = [
-    /404/i,
-    /page not found/i,
-    /not found/i,
-    /this page doesn't exist/i,
-    /no longer available/i,
-    /expired/i,
-    /job no longer available/i,
-    /this job has been removed/i,
-    /position has been filled/i,
-    /this listing has expired/i,
-]
-
 /** Listing URLs checked at once, by search and refresh. */
 const URL_CHECK_CONCURRENCY = 8
-const URL_CHECK_TIMEOUT_MS = 15_000
 
-async function isUrlDead(url: string): Promise<boolean> {
-    try {
-        const res = await httpFetch(url, {
-            redirect: 'follow',
-            signal: AbortSignal.timeout(URL_CHECK_TIMEOUT_MS),
-        })
-        if (res.status === 404) return true
-        if (res.status === 410) return true
-        if (res.ok) {
-            const body = await res.text()
-            return DEAD_PAGE_PATTERNS.some((pattern) => pattern.test(body))
-        }
-    } catch (err) {
-        // A slow host is not a dead listing; anything else (DNS, refused) is.
-        return !(err instanceof DOMException && err.name === 'TimeoutError')
-    }
-    return false
-}
-
-export async function refreshListings(db: Database): Promise<{
+/**
+ * Re-checks listings not checked in the last 24 hours: active ones that have
+ * closed are archived, and Greenhouse ones that search stored as closed
+ * (`inactive`) go back to active if they load.
+ */
+export async function refreshListings(
+    db: Database,
+    check: (url: string) => Promise<Liveness> = checkListing,
+): Promise<{
     checked: number
     skipped: number
     activated: number
+    restored: number
     archived: number
 }> {
-    const activeJobs = jobsByState(db, 'active')
-    const now = Date.now()
-    const cutoff = now - 24 * 60 * 60 * 1000
-    let checked = 0
-    let skipped = 0
-    let activated = 0
-    let archived = 0
-
-    const due = activeJobs.filter(
+    const jobs = [
+        ...jobsByState(db, 'active'),
+        ...jobsByState(db, 'inactive').filter((j) => j.source === 'greenhouse'),
+    ]
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000
+    const due = jobs.filter(
         (job) => new Date(job.lastCheckedAt).getTime() <= cutoff,
     )
-    skipped = activeJobs.length - due.length
+    let activated = 0
+    let restored = 0
+    let archived = 0
+
     await mapLimit(due, URL_CHECK_CONCURRENCY, async (job) => {
-        checked++
-        const dead = await isUrlDead(job.url)
-        // A job that dies after having been active is auto-archived rather than
-        // left "inactive" - "inactive" is reserved for jobs that were already
-        // dead the first time we saw them during search.
-        const state: ListingState = dead ? 'archived' : 'active'
+        const liveness = await check(job.url)
+        const state = stateAfterCheck(job, liveness, 'archived') ?? job.state
         setJobState(db, job.listingId, state, new Date().toISOString())
-        if (dead) archived++
-        else activated++
+        if (state === 'archived') archived++
+        else if (state === 'active') activated++
+        if (state === 'active' && job.state === 'inactive') restored++
     })
 
-    return { checked, skipped, activated, archived }
+    return {
+        checked: due.length,
+        skipped: jobs.length - due.length,
+        activated,
+        restored,
+        archived,
+    }
 }
 
 export interface TrailCliOptions {
@@ -616,7 +681,7 @@ export async function runRefresh(options: { db?: string }): Promise<void> {
     const result = await refreshListings(db)
     db.close()
     console.log(
-        `Refreshed ${result.checked} listings (${result.skipped} skipped within 24h): ${result.activated} active, ${result.archived} archived`,
+        `Refreshed ${result.checked} listings (${result.skipped} skipped within 24h): ${result.activated} active (${result.restored} restored), ${result.archived} archived`,
     )
 }
 
@@ -889,7 +954,9 @@ export function createProgram(
 
     program
         .command('refresh')
-        .description("Check all active listings to see if they're still live")
+        .description(
+            'Archive active listings that have closed, and restore Greenhouse ones that load',
+        )
         .option('--db <path>', DB_HELP)
         .action(async (options: { db?: string }) => {
             await refreshAction(options)

@@ -235,7 +235,7 @@ Find:
 
 - Ctrl+S: search the current region in the background. It keeps running if you quit or restart the TUI; the header shows `Searching...`, the list reloads when it finishes, and output goes to `trailguide-search.log` next to the db
 - Ctrl+N: import a job from a link: paste it, pick a trail (see [Importing a job from a link](#importing-a-job-from-a-link)). Not Ctrl+I, which terminals send as Tab
-- Ctrl+R: refresh (checks whether active listings are still live)
+- Ctrl+R: refresh (archives active listings that have closed, and brings back Greenhouse ones wrongly marked closed). Each listing is checked at most once a day
 - /: filter the list as you type. Matches title, company, location, trail, URL and description, case-insensitively; every space-separated word must appear. ↑↓ move through matches while typing, ↵ keeps the filter (shown on the separator line, across regions and views), Esc clears it
 
 View and move:
@@ -357,8 +357,17 @@ does, it goes in `--region`; without that, a terminal asks which region (or
 trailguide only talks to the public job-board APIs of the sources it searches
 (and, for `trailguide add` with a link that isn't a job board's, that one
 page), and tries to be a polite client: every request sends `User-Agent: trailguide/<version>
-(+https://github.com/taraxvoid/trailguide)`, times out after 20 seconds, and runs
-under small concurrency limits (4 boards at a time per source, 8 link checks).
+(+https://github.com/taraxvoid/trailguide)`, times out after 20 seconds without
+data, and runs under small concurrency limits (4 boards at a time per source, 8
+link checks). Adzuna and JSearch calls are also spaced out (2.5 and 1.1 seconds
+apart). When one of them answers 429, trailguide waits and retries twice, then
+skips that source for the rest of the search.
+
+Each search makes one Adzuna request per keyword and non-remote place, and one
+JSearch request per place for every 3 keywords that share a trail. JSearch's
+free plan allows 200 requests a month, so many keywords or places use it up
+quickly; `--region` searches just one region.
+
 Searches run when you ask for them, not on a timer. Please keep it that way
 if you script it.
 

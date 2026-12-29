@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import type { SearchPlan } from '../src/config.ts'
-import { collectJobs, formatRunMessage } from '../src/search.ts'
+import { RateLimitError } from '../src/http.ts'
+import { collectJobs, formatRunMessage, groupKeywords } from '../src/search.ts'
 import type {
     NormalizedJob,
     SearchParams,
@@ -181,6 +182,100 @@ describe('collectJobs source calls', () => {
         }
         await collectJobs(wide, [tracked('jsearch'), tracked('adzuna')])
         expect(Object.fromEntries(peaks)).toEqual({ jsearch: 2, adzuna: 2 })
+    })
+})
+
+describe('groupKeywords', () => {
+    it('groups up to `size` keywords and never mixes trails', () => {
+        const plan = {
+            keywords: ['a', 'b', 'x', 'c', 'd', 'loose'],
+            trails: { a: 'one', b: 'one', c: 'one', d: 'one', x: 'two' },
+        }
+        expect(groupKeywords(plan, 3)).toEqual([
+            { roles: ['a', 'b', 'c'], trail: 'one' },
+            { roles: ['d'], trail: 'one' },
+            { roles: ['x'], trail: 'two' },
+            { roles: ['loose'], trail: undefined },
+        ])
+    })
+})
+
+describe('collectJobs rate limits', () => {
+    const plan: SearchPlan = {
+        ...OMAHA_AND_US,
+        keywords: ['a', 'b', 'c', 'd', 'e'],
+        targets: [{ city: null, flexibility: 'any' }],
+    }
+    const limited = (failTimes: number, error = new RateLimitError('429')) => {
+        let calls = 0
+        const source: Source = {
+            name: 'adzuna',
+            scoped: true,
+            async search(params) {
+                if (++calls <= failTimes) throw error
+                return [
+                    job({
+                        sourceId: String(params.role),
+                        company: `${params.role}`,
+                    }),
+                ]
+            },
+        }
+        return { source, calls: () => calls }
+    }
+
+    it('waits and retries, losing nothing', async () => {
+        const { source, calls } = limited(2)
+        const result = await collectJobs(plan, [source], {
+            retryDelaysMs: [5, 5],
+        })
+        expect(ids(result.jobs)).toEqual(['a', 'b', 'c', 'd', 'e'])
+        expect(result.failures).toEqual([])
+        expect(calls()).toBe(7)
+    })
+
+    it('stops calling a source once retries run out', async () => {
+        const { source, calls } = limited(Number.POSITIVE_INFINITY)
+        const result = await collectJobs(plan, [source], { retryDelaysMs: [1] })
+        expect(calls()).toBeLessThanOrEqual(4)
+        expect(result.allFailed).toBe(true)
+        expect(result.failures[0]?.message).toMatch(
+            /^429; skipped \d more calls after being rate limited$/,
+        )
+    })
+
+    it('does not retry when the quota is used up', async () => {
+        const error = new RateLimitError('429', undefined, true)
+        const { source, calls } = limited(Number.POSITIVE_INFINITY, error)
+        await collectJobs(plan, [source], { retryDelaysMs: [1, 1] })
+        expect(calls()).toBeLessThanOrEqual(2)
+    })
+})
+
+describe('collectJobs onJobs', () => {
+    it('hands over boards first, then scoped calls as they finish', async () => {
+        const board = fake('greenhouse', false, () => [job({ sourceId: 'g' })])
+        const slow: Source = {
+            ...board.source,
+            async search(params) {
+                await Bun.sleep(20)
+                return board.source.search(params)
+            },
+        }
+        const scoped = fake('jsearch', true, (params) => [
+            job({ sourceId: String(params.location), source: 'jsearch' }),
+        ])
+        const batches: string[][] = []
+        await collectJobs(
+            { ...OMAHA_AND_US, targets: OMAHA_AND_US.targets.slice(0, 1) },
+            [scoped.source, slow],
+            {
+                onJobs: async (jobs) => {
+                    batches.push(ids(jobs))
+                },
+            },
+        )
+        expect(batches).toEqual([['g'], ['Omaha metro']])
     })
 })
 
